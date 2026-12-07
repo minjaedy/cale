@@ -1,7 +1,47 @@
 {
   "version": 1,
-  "updatedAt": "2026-10-15T05:20:57.525Z",
+  "updatedAt": "2026-12-07T09:03:35.828Z",
   "foods": [
+    {
+      "id": "36d7e2795dabf3c6d89abaacf6c67ea8ea76a8caf0f3563227606c660446eaa2",
+      "name": "야채",
+      "amount": 100,
+      "unit": "g",
+      "calories": 20,
+      "revision": "32ca5e07-51ea-4480-88c6-96157c9cddf8",
+      "updatedAt": 1796613946168,
+      "source": "community"
+    },
+    {
+      "id": "3c0349c8846b30d64f5f4abfdcfdfecc8813d61aaa855eed460678759d6df3c6",
+      "name": "오리엔탈 드레싱",
+      "amount": 30,
+      "unit": "g",
+      "calories": 50,
+      "revision": "b6c6054c-dd96-458c-8ded-72454875a176",
+      "updatedAt": 1796613834180,
+      "source": "community"
+    },
+    {
+      "id": "52028558214454aba7b9b4f01011b1161704fc1cc3ff48a2870c94f725d1d7c1",
+      "name": "곤약밥",
+      "amount": 150,
+      "unit": "g",
+      "calories": 165,
+      "revision": "5acd6690-e945-427e-8aa4-091eb1012fcd",
+      "updatedAt": 1796613746565,
+      "source": "community"
+    },
+    {
+      "id": "69821f4c9f4073cfd439dbb590acce2b224da1243ad04d857261943e12c86899",
+      "name": "닭가슴살 볼",
+      "amount": 100,
+      "unit": "g",
+      "calories": 140,
+      "revision": "a1535b75-becc-4863-8ca3-72e475dbbade",
+      "updatedAt": 1796613737613,
+      "source": "community"
+    },
     {
       "id": "e2875935dba8a5308c3cc351c4658864a3571875f9481bb9ec89f4bae961450e",
       "name": "와규타다끼덮밥",
