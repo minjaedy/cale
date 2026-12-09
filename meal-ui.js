@@ -1,7 +1,7 @@
 import './meal-state.js?v=3';
 import {mealIcon} from './meal-icons.mjs?v=3';
 import {STICKERS,stickerSvg} from './stickers.js?v=3';
-import {MEALS,DEFAULT_TIMES,dayKey,shiftDay,mealEntries,dayNutrition,latestWeight,weightProgress,energyEstimate,weeklyEstimate,recentMeals} from './meal-core.mjs?v=3';
+import {MEALS,DEFAULT_TIMES,dayKey,shiftDay,mealEntries,dayNutrition,latestWeight,weightProgress,energyMissing,energyEstimate,weeklyEstimate,recentMeals} from './meal-core.mjs?v=3';
 import {parseFood} from './nutrition-core.mjs?v=3';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let entryReady=false,entryPending=false,entryMethod='google',sessionTimer;
@@ -91,10 +91,17 @@ function render(){
   $('intake').textContent=num(n.total);$('bmr').textContent=num(energy?.bmr);$('expenditure').textContent=num(energy?.expenditure);
   $('mealCount').textContent=n.count+' / 3끼';$('energyProgress').style.width=energy?Math.min(100,n.total/energy.expenditure*100)+'%':'0%';
   $('intakeNote').textContent=n.unknown?'칼로리 미입력 '+n.unknown+'건 제외':'기록한 섭취량 · kcal';
-  let estimate='세 끼와 칼로리를 기록하면 주간 변화를 볼 수 있어요.';
-  if(!energy)estimate='키·체중·나이·활동량을 입력하면 대사량이 계산돼요.';
-  else if(projection?.days){estimate=projection.review?'섭취량 또는 열량 차이가 커요. 빠진 기록을 확인해 주세요.':'열량 차이 환산 <b>약 '+Math.abs(projection.kg).toFixed(2)+'kg / 주 '+(Math.abs(projection.kg)<.05?'유지':projection.kg<0?'감소':'증가')+'</b>';estimate+=' <span>최근 7일 중 기록 완료 '+projection.days+'일 기준</span>';}
-  $('estimate').innerHTML=estimate+' <button class="text-btn" id="estimateHelp">계산 기준</button>';
+  let estimate;
+  if(!energy){
+    estimate='<p class="estimate-note">'+esc(energyMissing(p,latest).join(' · '))+' 정보가 필요해요.</p>'+(state.role==='trainer'?'<small>회원이 내 정보에서 입력하면 계산돼요.</small>':'<button class="pill" id="estimateSetup">계산 정보 입력</button>');
+  }else if(projection?.days){
+    const change=Math.abs(projection.kg),direction=change<.05?'유지':projection.kg<0?'감소':'증가';
+    estimate='<div class="estimate-value">'+(direction==='유지'?'체중 유지':'약 '+change.toFixed(2)+' <span>kg / 주 '+direction+'</span>')+'</div><p class="estimate-note">최근 7일 중 '+projection.days+'일 기록 · 하루 평균 '+num(projection.intake)+' kcal 기준</p>'+(projection.review?'<p class="estimate-review">열량 차이가 커서 단순 환산값의 오차가 클 수 있어요. 빠진 음식이나 칼로리를 확인해 주세요.</p>':'');
+  }else{
+    const missing=n.missingMeals.map(key=>MEALS.find(([id])=>id===key)[1]),dayLabel=date===dayKey()?'오늘':'선택한 날';
+    estimate='<p class="estimate-note">'+(missing.length?dayLabel+' '+missing.join(' · ')+' 기록이 남았어요.':dayLabel+' 식사 중 칼로리가 없는 기록이 '+n.unknown+'건 있어요.')+'</p><small>세 끼와 칼로리를 하루만 모두 기록해도 계산돼요. 거른 끼니는 ‘안 먹었어요’를 눌러 주세요.</small>'+(missing.length&&state.role!=='trainer'?'<button class="pill" data-estimate-meal="'+n.missingMeals[0]+'">'+missing[0]+' 기록하기</button>':'');
+  }
+  $('estimate').innerHTML='<div class="estimate-heading"><strong>주간 예상 변화</strong><button class="text-btn" id="estimateHelp">계산 기준</button></div>'+estimate;
   $('mealList').innerHTML=MEALS.map(([key,label])=>mealCard(key,label,n.entries.filter(v=>v.meal===key))).join('')+(n.entries.some(v=>v.meal==='snack')?mealCard('snack','간식',n.entries.filter(v=>v.meal==='snack')):'');
   $('addSnack').hidden=state.role==='trainer';
   $('pendingList').innerHTML=(state.pending||[]).map(v=>'<div class="pending">'+esc(v.text)+' · '+esc(v.error||'전송 중')+(v.error?' <button data-retry="'+esc(v.id)+'">다시 보내기</button> <button data-discard="'+esc(v.id)+'">취소</button>':'')+'</div>').join('');
@@ -181,7 +188,7 @@ export function initUI(){
       render();
     }}finally{delete form.dataset.sending;form.querySelector('[type="submit"]').disabled=false}
   });
-  $('estimate').onclick=e=>{if(e.target.closest('#estimateHelp'))open('calculationDialog')};
+  $('estimate').onclick=e=>{if(e.target.closest('#estimateHelp'))open('calculationDialog');if(e.target.closest('#estimateSetup'))openProfile();const button=e.target.closest('[data-estimate-meal]');if(button&&state.role!=='trainer')void openMeal(button.dataset.estimateMeal)};
   $('reuseList').onclick=e=>{const b=e.target.closest('[data-recent]');if(!b)return;const item=recentMeals(ownFeed(),window.Tempo.snapshot().logs)[Number(b.dataset.recent)];$('foodText').value=item.text;$('foodCalories').value=Number.isFinite(item.calories)?item.calories:'';$('reuseDetails').open=false;};
   $('foodText').addEventListener('input',()=>storeDraft());$('foodCalories').addEventListener('input',()=>storeDraft());
   $('galleryButton').onclick=()=>$('galleryInput').click();$('cameraButton').onclick=()=>$('cameraInput').click();

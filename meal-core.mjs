@@ -13,7 +13,7 @@ export function mealEntries(feed,logs,date){
 export function dayNutrition(feed,logs,date){
   const entries=mealEntries(feed,logs,date),count=MEALS.filter(([key])=>entries.some(e=>e.meal===key)).length;
   const known=entries.filter(v=>Number.isFinite(v.calories)&&v.nutritionComplete!==false);
-  return {entries,count,total:Math.round(known.reduce((s,v)=>s+v.calories,0)),unknown:entries.length-known.length,complete:count===3&&known.length===entries.length};
+  return {entries,count,missingMeals:MEALS.filter(([key])=>!entries.some(e=>e.meal===key)).map(([key])=>key),total:Math.round(known.reduce((s,v)=>s+v.calories,0)),unknown:entries.length-known.length,complete:count===3&&known.length===entries.length};
 }
 export function latestWeight(profile,logs,through){
   for(const date of Object.keys(logs||{}).filter(d=>d<=through).sort().reverse()){
@@ -22,9 +22,14 @@ export function latestWeight(profile,logs,through){
   }
   return Number(profile?.startWeight)||null;
 }
+const ACTIVITY_FACTORS={low:1.2,light:1.375,moderate:1.55,high:1.725};
+export function energyMissing(profile,weight){
+  const {age,height,formulaSex,activity}=profile||{};
+  return [[age>=19&&age<=78,'만 나이(19–78세)'],[height>=100&&height<=250,'키'],[weight>=30&&weight<=200,'체중'],[['male','female'].includes(formulaSex),'계산 기준 성별'],[Object.hasOwn(ACTIVITY_FACTORS,activity),'활동량']].filter(([valid])=>!valid).map(([,label])=>label);
+}
 export function energyEstimate(profile,weight){
-  const {age,height,formulaSex,activity}=profile||{},factor={low:1.2,light:1.375,moderate:1.55,high:1.725}[activity];
-  if(!(age>=19&&age<=78&&height>=100&&height<=250&&weight>=30&&weight<=200&&['male','female'].includes(formulaSex)&&factor))return null;
+  const {age,height,formulaSex,activity}=profile||{},factor=ACTIVITY_FACTORS[activity];
+  if(energyMissing(profile,weight).length)return null;
   const bmr=Math.round(10*weight+6.25*height-5*age+(formulaSex==='male'?5:-161));
   return {bmr,expenditure:Math.round(bmr*factor)};
 }

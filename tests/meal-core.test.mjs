@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayNutrition,recentMeals,energyEstimate,weeklyEstimate,latestWeight,weightProgress,shiftDay} from '../meal-core.mjs';
+import {dayNutrition,recentMeals,energyMissing,energyEstimate,weeklyEstimate,latestWeight,weightProgress,shiftDay} from '../meal-core.mjs';
 const date='2026-12-09',profile={age:30,height:175,startWeight:82,formulaSex:'male',activity:'light'};
 const meal=(meal,calories,extra={})=>({kind:'meal',meal,date,text:meal,calories,nutritionComplete:true,...extra});
 test('missing meals or unknown calories never become a zero-calorie completed day',()=>{
@@ -32,4 +32,26 @@ test('goal gauge uses starting to target weight, handles gain, clamps and zero-d
  assert.equal(weightProgress({startWeight:90,targetWeight:70},69),100);
  assert.equal(weightProgress({startWeight:70,targetWeight:70},70),100);
  assert.equal(weightProgress({startWeight:90},80),null);
+});
+
+
+test('weekly estimate identifies missing profile inputs and meals instead of guessing zero intake',()=>{
+ assert.deepEqual(energyMissing({height:175},82),['만 나이(19–78세)','계산 기준 성별','활동량']);
+ assert.deepEqual(energyMissing(profile,82),[]);
+ assert.equal(energyEstimate({...profile,activity:'toString'},82),null);
+ const feed={a:meal('lunch',600)};
+ assert.deepEqual(dayNutrition(feed,{},date).missingMeals,['breakfast','dinner']);
+ assert.equal(weeklyEstimate(profile,{},feed,date).days,0);
+ feed.b=meal('breakfast',0,{text:'거름'});feed.c=meal('dinner',0,{text:'거름'});
+ assert.equal(weeklyEstimate(profile,{},feed,date).days,1);
+ assert.deepEqual(dayNutrition(feed,{},date).missingMeals,[]);
+});
+
+test('large calorie differences keep the calculated value with a review flag, and complete previous days still count',()=>{
+ const feed={a:meal('breakfast',200),b:meal('lunch',400),c:meal('dinner',400)};
+ const result=weeklyEstimate(profile,{},feed,date);
+ assert.equal(result.days,1);assert.equal(result.review,true);assert.ok(result.kg < -1);
+ assert.ok(Number.isFinite(result.kg));
+ assert.equal(weeklyEstimate(profile,{},feed,shiftDay(date,1)).kg,result.kg);
+ assert.equal(weeklyEstimate(profile,{},feed,shiftDay(date,7)).days,0);
 });

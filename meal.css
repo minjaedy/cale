@@ -72,3 +72,15 @@ body{color:var(--text);letter-spacing:-.15px;word-break:keep-all}.shell{max-widt
 @media(max-width:350px){.shell{padding-left:calc(12px + var(--safe-left));padding-right:calc(12px + var(--safe-right))}.panel{padding:12px}.summary-numbers strong{font-size:17px}.intro h1{font-size:21px}.topbar small{font-size:10px}}
 
 @media(max-width:380px){#entry .entry-choice{gap:10px;padding:18px 14px}#entry .entry-feedback{flex-direction:column;gap:4px}#entry [data-entry-label]{font-size:10px}}
+
+/* Keep the weekly estimate visible, including its data requirements. */
+.estimate{display:block;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0 24px;line-height:1.6}
+.estimate-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}
+.estimate-heading strong{color:var(--text);font-size:12px}
+.estimate-heading .text-btn{margin:0;flex-shrink:0;font-size:11px}
+.estimate-value{font-size:23px;font-weight:700;letter-spacing:-.6px;color:var(--text);font-variant-numeric:tabular-nums}
+.estimate .estimate-value span{font-size:13px;letter-spacing:0;color:var(--text)}
+.estimate-note,.estimate-review{margin:5px 0;font-size:12px}
+.estimate-review{color:var(--accent)}
+.estimate>small{display:block;font-size:11px}
+.estimate>.pill{margin-top:9px;font-size:12px}
