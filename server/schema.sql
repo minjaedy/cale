@@ -25,3 +25,10 @@ CREATE INDEX IF NOT EXISTS foods_pending ON community_foods(dirty,updated_at);
 CREATE INDEX IF NOT EXISTS foods_owner ON community_foods(owner_hash,deleted);
 CREATE TABLE IF NOT EXISTS food_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS job_status(name TEXT PRIMARY KEY,last_run INTEGER NOT NULL,failed TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS meal_photos(uid TEXT NOT NULL,meal_id TEXT NOT NULL,date TEXT NOT NULL,photo TEXT NOT NULL,bytes INTEGER NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(uid,meal_id));
+CREATE INDEX IF NOT EXISTS meal_photos_date ON meal_photos(date);
+CREATE INDEX IF NOT EXISTS meal_photos_owner_date ON meal_photos(uid,date);
+CREATE TABLE IF NOT EXISTS meal_reminder_times(uid TEXT PRIMARY KEY,times TEXT NOT NULL);
+
+CREATE INDEX IF NOT EXISTS meal_photos_expiry ON meal_photos(created_at);

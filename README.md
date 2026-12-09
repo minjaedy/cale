@@ -1,3 +1,23 @@
+# TEMPO · 식사 기록
+
+기존 TEMPO의 그래파이트·실버·주황 디자인과 계정·회원 연결을 유지한 식사 대시보드입니다.
+
+- 회원: 공복 체중, 목표 체중 게이지, 세 끼/간식, 사진, 이전 식단 다시 쓰기.
+- 관리자: 연결된 회원 선택 → 해당 날짜의 체중·섭취량·사진 → 코멘트.
+- 기존 루틴 데이터는 삭제하지 않으며 새 화면과 식사 알림에서는 사용하지 않습니다.
+- 사진은 private D1에 압축 JPEG로 저장됩니다. 매 15분 작업이 업로드 후 30일이 지난 사진을 정리하고, 만료 사진은 즉시 조회에서 제외합니다. 텍스트·체중 기록은 기존 365일 정책을 유지합니다.
+- 사진은 RTDB의 현재 회원/관리자 연결 권한을 매번 확인합니다. 하루 10장, 1장 128KB(base64 포함), 사용자당 160MiB, 전체 384MiB로 저장공간을 제한합니다.
+- 식사 알림 기본값: 오전 8시 / 오후 1시 / 오후 7시, 기기 시간대 기준. 앱 설정에서 변경할 수 있습니다. 설치 및 알림 허용 필요.
+- 초기 배포 시 server/migrations/meal-dashboard.sql을 D1에 적용합니다. 원본 사용자 루틴은 건드리지 않고 파생 알림 스케줄만 식사 3회로 바꿉니다.
+- Firebase 규칙은 연결된 관리자에게 선택 날짜의 기록·신체정보 읽기만 허용합니다. 회원 기록 수정은 본인만 가능합니다.
+- 대사량은 Mifflin–St Jeor 식, 소비량은 활동계수로 추정합니다. 주간 변화는 최근 7일 중 세 끼/칼로리가 모두 입력된 날만 사용하며, kcal 차이의 단순 환산값입니다. 실제 체중 변화를 보장하지 않습니다.
+
+계산 참고: https://pubmed.ncbi.nlm.nih.gov/2305711/ · https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner
+
+운영: https://minjaedy.github.io/cale/ · 체험: https://minjaedy.github.io/cale/demo.html
+
+## 기존 운영 문서
+
 # TEMPO
 
 [앱 열기](https://minjaedy.github.io/cale/) · [GitHub](https://github.com/minjaedy/cale)

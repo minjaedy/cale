@@ -175,12 +175,12 @@ async function connectedPair(){
 const meal=()=>({kind:'meal',authorUid:'alice',authorName:'회원',date:'2026-10-12',text:'점심',meal:'lunch',createdAt:Date.now()});
 const comment=()=>({kind:'comment',authorUid:'coach',authorName:'트레이너',date:'2026-10-12',text:'코멘트',mealId:'meal-1',createdAt:Date.now()});
 
-test('linked trainer reads only routine templates and selected-date completion, never personal records or writes',async()=>{
+test('linked trainer reads shared meal days but never user roots or writes',async()=>{
   const {member,trainer}=await connectedPair(),day=root+'/days/2026-10-12';
   await member.ref(root+'/events/d0').set(event);
   await member.ref(day).set({...record,completed:{d0:true},weeklyWeight:85});
-  for(const path of [root+'/events',day+'/completed',day+'/items'])await assertSucceeds(trainer.ref(path).get());
-  for(const path of [root,root+'/days',day,day+'/weeklyWeight',day+'/weight',day+'/lunch',root+'/meta'])await assertFails(trainer.ref(path).get());
+  for(const path of [root+'/events',day+'/completed',day+'/items',day,day+'/weight',day+'/lunch'])await assertSucceeds(trainer.ref(path).get());
+  for(const path of [root,root+'/days',root+'/meta'])await assertFails(trainer.ref(path).get());
   await assertFails(trainer.ref(root+'/events/d0/title').set('변경'));
   await assertFails(trainer.ref(day+'/completed/d0').set(false));
   await assertFails(trainer.ref(day+'/items/str').set(true));
@@ -276,4 +276,13 @@ test('only the member can delete a meal and its now orphaned comments',async()=>
   await assertFails(trainer.ref(feed+'/late-comment').set(comment()));
   await assertSucceeds(member.ref(feed).orderByChild('mealId').equalTo('meal-1').once('value'));
   await assertSucceeds(member.ref(feed+'/comment-1').remove());
+});
+
+test('linked trainer can read meal-day weights and profile but cannot write or read an entire user root; unlink revokes access',async()=>{
+ const {member,trainer}=await connectedPair(),day=root+'/days/2026-12-09',p=coachRoot+'/profiles/alice';
+ await member.ref(day).set({weight:81.6,breakfast:'토스트',updatedAt:Date.now()});
+ await assertSucceeds(trainer.ref(day).get());await assertSucceeds(trainer.ref(p).get());
+ await assertFails(trainer.ref(root+'/days').get());await assertFails(trainer.ref(day+'/weight').set(65));await assertFails(client('bob').ref(day).get());
+ await member.ref(coachRoot+'/links/alice/coach').remove();
+ await assertFails(client('coach').ref(day).get());await assertFails(client('coach').ref(p).get());
 });

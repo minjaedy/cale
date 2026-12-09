@@ -18,9 +18,9 @@ test('server rejects expired meals and invalid nutrition, accepts sticker with t
   assert.equal(messageInput(base,{sub:'user'}).calories,332);assert.throws(()=>messageInput({...base,calories:-1},{sub:'user'}));assert.throws(()=>messageInput({...base,date:'2024-01-01'},{sub:'user'}));
   const comment=messageInput({id:'c',member:'user',kind:'comment',mealId:'m',date:base.date,text:'꾸준히 해봐요',sticker:'steady'},{sub:'coach'});assert.equal(comment.sticker,'steady');assert.equal(comment.text,'꾸준히 해봐요');
 });
-test('Sunday routine is scheduled like weekdays',async()=>{
+test('Sunday meals are scheduled like weekdays',async()=>{
   const env=environment();try{
-    await syncRoutine(env,{sub:'member'},{timeZone:'Asia/Seoul'},'token',async()=>({sun:{day:6,start:'09:00',title:'산책',cat:'cardio'}}));
+    await syncRoutine(env,{sub:'member'},{timeZone:'Asia/Seoul',times:{breakfast:'09:00',lunch:'13:00',dinner:'19:00'}},'token');
     env.sqlite.prepare('INSERT INTO devices(id,uid,subscription,updated_at) VALUES(?,?,?,?)').run('dev','member','{}',1);
     await scheduleRoutines(env,Date.parse('2026-10-18T00:00:00Z'));assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM deliveries').get().n,1);
   }finally{env.sqlite.close()}

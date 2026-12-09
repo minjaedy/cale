@@ -1,5 +1,5 @@
 export function demoHTML(html){
-  return html.replace('<title>TEMPO · 루틴</title>','<title>TEMPO · 체험</title>')
+  return html.replace('<title>TEMPO · 식사 기록</title>','<title>TEMPO · 체험</title>')
     .replace(/<link[^>]+rel="manifest"[^>]*>/,'')
     .replace(/<script src="\.\/firebase-config.js"><\/script>/,'')
     .replace(/<script>if\(location.protocol[\s\S]*?<\/script>/,'')

@@ -28,15 +28,18 @@ test('meals notify linked trainers; comments notify the member; retry does not r
     await publish({id:'c1',member:'member',kind:'comment',date,mealId:'m1',text:'잘 드셨어요.'},{sub:'coach'},env,'token',services);assert.deepEqual(recipients,['member']);assert.throws(()=>messageInput({...meal,member:'other'},{sub:'member'}));
   }finally{env.sqlite.close()}
 });
-test('routine schedules use the user timezone, deduplicate and honor edits and disabled settings',async()=>{
-  const env=environment(),person={sub:'member'},at=Date.parse('2026-10-12T10:30:00Z');
-  try{
-    assert.deepEqual(localClock(at,'Asia/Seoul'),{date:'2026-10-12',day:0,minute:1170});
-    await subscribe(env,'member',sub());let events={e1:{day:0,start:'19:30',title:'근력 · 하체',cat:'str'}};
-    await syncRoutine(env,person,{enabled:true,timeZone:'Asia/Seoul'},'token',async()=>events);
-    await scheduleRoutines(env,at);await scheduleRoutines(env,at+60000);assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM deliveries').get().n,1);assert.equal(env.sqlite.prepare('SELECT title FROM deliveries').get().title,'19:30 · 근력');
-    events={};await syncRoutine(env,person,{enabled:true,timeZone:'Asia/Seoul'},'token',async()=>events);assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM routine_events').get().n,0);
-    await syncRoutine(env,person,{enabled:false,timeZone:'Asia/Seoul'},'token',async()=>({e2:{day:0,start:'19:31',title:'준비',cat:'life'}}));await scheduleRoutines(env,at+60000);assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM deliveries').get().n,1);
-    await assert.rejects(()=>syncRoutine(env,person,{enabled:true,timeZone:'INVALID'},'token',async()=>events));
-  }finally{env.sqlite.close()}
+test('meal schedules repeat daily, deduplicate, preserve custom times and honor disabled settings',async()=>{
+ const env=environment(),person={sub:'member'},at=Date.parse('2026-10-12T10:30:00Z');
+ try{
+  assert.deepEqual(localClock(at,'Asia/Seoul'),{date:'2026-10-12',day:0,minute:1170});await subscribe(env,'member',sub());
+  await syncRoutine(env,person,{enabled:true,timeZone:'Asia/Seoul',times:{breakfast:'08:00',lunch:'13:00',dinner:'19:30'}},'token');
+  assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM routine_events').get().n,21);
+  await scheduleRoutines(env,at);await scheduleRoutines(env,at+60000);assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM deliveries').get().n,1);
+  assert.equal(env.sqlite.prepare('SELECT title FROM deliveries').get().title,'19:30 · 저녁 식단을 기록해 주세요');
+  const kept=await syncRoutine(env,person,{enabled:true,timeZone:'Asia/Seoul'},'token');assert.equal(kept.times.dinner,'19:30');
+  await scheduleRoutines(env,at+86400000);assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM deliveries').get().n,2);
+  await syncRoutine(env,person,{enabled:false,timeZone:'Asia/Seoul'},'token');await scheduleRoutines(env,at+2*86400000);assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM deliveries').get().n,2);
+  await assert.rejects(()=>syncRoutine(env,person,{timeZone:'INVALID'},'token'));
+  await assert.rejects(()=>syncRoutine(env,person,{timeZone:'Asia/Seoul',times:{breakfast:'25:00'}},'token'));
+ }finally{env.sqlite.close()}
 });

@@ -1,10 +1,11 @@
+import {validatePhoto,savePhoto,readPhotos,cleanPhotos} from './meal-photos.js';
 import {registerAccount,maintenanceTick,cleanupInvites} from './retention.js';
 import {cutoffs} from '../retention-core.mjs';
 import {removeMeal} from './meals.js';
 import {identity,database} from './firebase.js';
 import {authAction,sql,problem} from './auth.js';
 import {hash,subscribe,queuePush,deliver,cleanup} from './push.js';
-import {syncRoutine,scheduleRoutines} from './reminders.js';
+import {syncRoutine,scheduleRoutines,mealSettings} from './reminders.js';
 import {githubIdentity,communityCatalog,saveCommunity,removeCommunity,pendingFoods,acknowledgeFoods} from './foods.js';
 const idOK=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(s);
 const dayOK=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
@@ -22,6 +23,7 @@ export function messageInput(b,person){
   return {...extra,kind:b.kind,date:b.date,text:b.text.trim(),authorUid:person.sub,authorName:String(person.name||person.email?.split('@')[0]||'TEMPO').slice(0,60),...(b.kind==='meal'?{meal:b.meal}:{mealId:b.mealId})};
 }
 export async function publish(b,person,env,token,services={database,queuePush}){
+  const photo=validatePhoto(b.photo);if(photo&&b.kind!=='meal')throw problem('식사 기록에만 사진을 첨부할 수 있어요.');
   const profile=await services.database(env,'tempo/coaching/profiles/'+person.sub,{token});
   const data=messageInput(b,{...person,name:profile?.name||person.name}),path='tempo/coaching/feed/'+b.member+'/'+b.id;
   const previous=await services.database(env,path,{token});
@@ -30,6 +32,7 @@ export async function publish(b,person,env,token,services={database,queuePush}){
     for(const k of ['kind','date','text','authorUid','meal','mealId','sticker','calories','calorieGoal','nutritionComplete','nutritionMethod'])if(previous[k]!==data[k])throw problem('같은 등록 번호에 다른 내용이 있어요.',409);
   }else await services.database(env,path,{token,method:'PUT',body:{...data,createdAt:{'.sv':'timestamp'}}});
   const saved=previous||await services.database(env,path,{token});
+  if(photo)await savePhoto(env,person.sub,b.id,b.date,photo);
   const links=await services.database(env,'tempo/coaching/links/'+b.member);
   const recipients=data.kind==='meal'?Object.keys(links||{}):links?.[person.sub]?[b.member]:[];
   await services.queuePush(env,b.member,{...saved,id:b.id},recipients);
@@ -45,11 +48,11 @@ export default {
     if(origin&&origin!==env.APP_ORIGIN)return answer({error:'허용되지 않은 사이트예요.'},403);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     try{
-      if(path==='/health'&&request.method==='GET'){await sql(env,'SELECT 1').first();return answer({ok:true,version:'1.2.0'});}
+      if(path==='/health'&&request.method==='GET'){await sql(env,'SELECT 1').first();return answer({ok:true,version:'2.0.0'});}
       if(path==='/config'&&request.method==='GET')return answer({publicKey:env.VAPID_PUBLIC_KEY});
       if(path==='/foods/catalog'&&request.method==='GET')return answer(await communityCatalog(env));
       if(!['POST','DELETE'].includes(request.method))throw problem('지원하지 않는 요청이에요.',405);
-      const b=await readBody(request,path==='/foods/sync/ack'?128000:16000);
+      const b=await readBody(request,path==='/publish'?150000:path==='/foods/sync/ack'?128000:16000);
       if(path==='/jobs/run'){
         await githubIdentity((request.headers.get('Authorization')||'').replace(/^Bearer /,''));
         await runScheduled({scheduledTime:Math.floor(Date.now()/900000)*900000},env);
@@ -71,9 +74,10 @@ export default {
       if(path.startsWith('/auth/'))return answer(await authAction(path.slice(6),b,env,person));
       if(path==='/account/ready'){await registerAccount(env,person.sub);return answer({ok:true});}
       if(path==='/publish'){const result=await publish(b,person,env,token);ctx.waitUntil(deliver(env,b.id));return answer(result);}
+      if(path==='/meal/photos')return answer(await readPhotos(env,person,b,token));
       if(path==='/meal/remove')return answer(await removeMeal(env,person,b.id,token));
       if(path==='/routine/sync'){await registerAccount(env,person.sub);return answer(await syncRoutine(env,person,b,token));}
-      if(path==='/routine/settings'){const settings=await sql(env,'SELECT enabled FROM routine_settings WHERE uid=?',person.sub).first();return answer({enabled:settings?settings.enabled===1:true});}
+      if(path==='/routine/settings')return answer(await mealSettings(env,person.sub));
       if(path==='/push/subscribe')return answer(await subscribe(env,person.sub,b));
       if(path==='/push/unsubscribe'){if(typeof b.endpoint!=='string')throw problem('기기 정보가 없어요.');await sql(env,'DELETE FROM devices WHERE id=? AND uid=?',await hash(b.endpoint),person.sub).run();return answer({ok:true});}
       if(path==='/push/test'){
@@ -91,7 +95,7 @@ export default {
   },
   async scheduled(event,env){await runScheduled(event,env);}
 };
-export async function runScheduled(event,env,jobs={scheduleRoutines,deliver,maintenanceTick,cleanup,cleanupInvites}){
+export async function runScheduled(event,env,jobs={scheduleRoutines,deliver,maintenanceTick,cleanup:async env=>{await cleanup(env);await cleanPhotos(env)},cleanupInvites}){
   const stages=['scheduleRoutines','deliver','maintenanceTick'];
   if(new Date(event.scheduledTime).getUTCMinutes()%15===0)stages.push('cleanup','cleanupInvites');
   const failed=[];

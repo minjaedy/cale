@@ -12,5 +12,6 @@ export async function removeMeal(env,person,id,token,read=database){
   const ids=[id,...Object.keys(comments||{})];
   if(ids.length>1)await read(env,path,{token,method:'PATCH',body:Object.fromEntries(ids.slice(1).map(k=>[k,null]))});
   await sql(env,"UPDATE deliveries SET state='skipped',lease_until=0 WHERE member=? AND state!='sent' AND message_id IN (SELECT value FROM json_each(?))",person.sub,JSON.stringify(ids)).run();
+  await sql(env,'DELETE FROM meal_photos WHERE uid=? AND meal_id=?',person.sub,id).run();
   return {ok:true,removed:ids};
 }

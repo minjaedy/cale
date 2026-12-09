@@ -102,7 +102,8 @@
               },
               "weeklyWeight": {
                 ".validate": "newData.isNumber() && newData.val() >= 30 && newData.val() <= 200"
-              }
+              },
+              ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.tempo_service !== true && auth.token.tempo_retention !== true && root.child('tempo/coaching/profiles').child(auth.uid).child('role').val() === 'trainer' && root.child('tempo/coaching/links').child($uid).child(auth.uid).exists()"
             },
             ".read": "auth != null && auth.token.tempo_retention === true && auth.token.ownerUid === $uid"
           },
@@ -148,7 +149,7 @@
       "coaching": {
         "profiles": {
           "$uid": {
-            ".read": "(auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.tempo_service !== true && auth.uid === $uid) || (auth != null && auth.token.tempo_service === true)",
+            ".read": "((auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.tempo_service !== true && auth.uid === $uid) || (auth != null && auth.token.tempo_service === true)) || (auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.tempo_service !== true && auth.token.tempo_retention !== true && root.child('tempo/coaching/profiles').child(auth.uid).child('role').val() === 'trainer' && root.child('tempo/coaching/links').child($uid).child(auth.uid).exists())",
             ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.tempo_service !== true && auth.uid === $uid && newData.exists()",
             ".validate": "newData.hasChildren(['role','name'])",
             "role": {
