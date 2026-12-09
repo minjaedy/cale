@@ -1,4 +1,6 @@
 import './meal-state.js?v=3';
+import {mealIcon} from './meal-icons.mjs?v=3';
+import {STICKERS,stickerSvg} from './stickers.js?v=3';
 import {MEALS,DEFAULT_TIMES,dayKey,shiftDay,mealEntries,dayNutrition,latestWeight,weightProgress,energyEstimate,weeklyEstimate,recentMeals} from './meal-core.mjs?v=3';
 import {parseFood} from './nutrition-core.mjs?v=3';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,7 +28,7 @@ export const isEntered=()=>entered;
 export const hasEntryChoice=()=>!!choice;
 export const viewingMeals=()=>entered;
 export const viewingMember=()=>member||'*';
-export const hasDraft=()=>!!document.querySelector('dialog[open]');
+export const hasDraft=()=>!!document.querySelector('dialog[open]')||[...document.querySelectorAll('.comment-form input')].some(el=>el.value.trim())||!!document.querySelector('.comment-form [data-sticker][aria-pressed="true"]');
 export function registration(role){state.role=role;openProfile(true)}
 export function status(message){$('entryStatus').textContent=message;$('settingsStatus').textContent=message;}
 export function entryBusy(value){document.querySelectorAll('[data-action-busy]').forEach(b=>b.disabled=value)}
@@ -39,6 +41,7 @@ export function invite(code){$('inviteCode').textContent=code||'';$('inviteCodeR
 export function openNotification(){enter();date=dayKey();render();window.scrollTo({top:0,behavior:'smooth'})}
 function render(){
   if(!$('mealList'))return;
+  const openedPickers=new Set([...document.querySelectorAll('.sticker-picker[open]')].map(el=>el.closest('form').dataset.comment));
   const openedMeals=new Set([...document.querySelectorAll('.meal-expand[open]')].map(el=>el.dataset.meal));
   const activeComment=document.activeElement?.closest('.comment-form'),commentId=activeComment?.dataset.comment,commentText=activeComment?.querySelector('input')?.value,selection=activeComment?.querySelector('input')?.selectionStart;
   $('syncStatus').textContent=state.user?(state.connected?'동기화됨':'연결 대기'):'로그인 필요';
@@ -59,21 +62,37 @@ function render(){
   if(!energy)estimate='키·체중·나이·활동량을 입력하면 대사량이 계산돼요.';
   else if(projection?.days){estimate=projection.review?'섭취량 또는 열량 차이가 커요. 빠진 기록을 확인해 주세요.':'열량 차이 환산 <b>약 '+Math.abs(projection.kg).toFixed(2)+'kg / 주 '+(Math.abs(projection.kg)<.05?'유지':projection.kg<0?'감소':'증가')+'</b>';estimate+=' <span>최근 7일 중 기록 완료 '+projection.days+'일 기준</span>';}
   $('estimate').innerHTML=estimate+' <button class="text-btn" id="estimateHelp">계산 기준</button>';
-  $('mealList').innerHTML=MEALS.map(([key,label,symbol])=>mealCard(key,label,symbol,n.entries.filter(v=>v.meal===key))).join('')+(n.entries.some(v=>v.meal==='snack')?mealCard('snack','간식','◌',n.entries.filter(v=>v.meal==='snack')):'');
+  $('mealList').innerHTML=MEALS.map(([key,label])=>mealCard(key,label,n.entries.filter(v=>v.meal===key))).join('')+(n.entries.some(v=>v.meal==='snack')?mealCard('snack','간식',n.entries.filter(v=>v.meal==='snack')):'');
   $('addSnack').hidden=state.role==='trainer';
   $('pendingList').innerHTML=(state.pending||[]).map(v=>'<div class="pending">'+esc(v.text)+' · '+esc(v.error||'전송 중')+(v.error?' <button data-retry="'+esc(v.id)+'">다시 보내기</button> <button data-discard="'+esc(v.id)+'">취소</button>':'')+'</div>').join('');
   $('connections').innerHTML=Object.entries(state.links||{}).map(([id,l])=>'<div class="row"><span>'+esc(state.role==='trainer'?l.memberName:l.trainerName)+'</span><button class="mini danger" data-revoke="'+esc(id)+'">연결 해제</button></div>').join('')||'<small>연결된 '+(state.role==='trainer'?'회원':'관리자')+' 없음</small>';
   $('memberConnect').hidden=state.role==='trainer';$('trainerConnect').hidden=state.role!=='trainer';$('mealRemindersSection').hidden=state.role==='trainer';$('passkeysSection').hidden=state.role!=='trainer';
   $('history').innerHTML=Object.entries(l).filter(([,v])=>Number.isFinite(v.weight??v.weeklyWeight)).sort(([a],[b])=>b.localeCompare(a)).slice(0,14).map(([d,v])=>'<div class="history-row"><span>'+esc(d)+'</span><b>'+num(v.weight??v.weeklyWeight)+' kg</b></div>').join('')||'<small>아직 기록이 없어요.</small>';
   document.querySelectorAll('.meal-expand').forEach(el=>el.open=openedMeals.has(el.dataset.meal));
+  document.querySelectorAll('.sticker-picker').forEach(el=>el.open=openedPickers.has(el.closest('form').dataset.comment));
   if(commentId){const input=[...document.querySelectorAll('.comment-form')].find(f=>f.dataset.comment===commentId)?.querySelector('input');if(input){input.value=commentText;input.focus({preventScroll:true});input.setSelectionRange(selection,selection)}}
   requestPhotos();
 }
-function mealCard(key,label,symbol,entries){
-  const title=entries.length?entries.map(v=>v.text).join(' · '):'무엇을 드셨나요?',known=entries.filter(v=>Number.isFinite(v.calories)&&v.nutritionComplete!==false),kcal=known.reduce((s,v)=>s+v.calories,0),comments=Object.entries(feed()).filter(([,v])=>v.kind==='comment'&&entries.some(m=>m.id===v.mealId));
-  return '<article class="meal-card"><div class="meal-main"><div class="meal-symbol"'+(entries[0]?' data-photo="'+esc(entries[0].id)+'" data-symbol="'+symbol+'"':' aria-hidden="true"')+'>'+symbol+'</div><div class="meal-description"><h3>'+label+' <small>'+(entries.length?'기록 완료':'미기록')+'</small></h3><p>'+esc(title)+'</p></div><div class="meal-right">'+(entries.length?'<b>'+(known.length?num(kcal)+(known.length<entries.length?'+':''):'—')+'<small> kcal</small></b>':'')+(state.role!=='trainer'?'<button class="add" data-meal="'+key+'" aria-label="'+label+' 기록 추가">+</button>':'')+'</div></div>'+(entries.length?'<details class="meal-expand" data-meal="'+key+'"><summary>기록 보기'+(state.role==='trainer'?' · 코멘트':'')+'</summary><div class="meal-details">'+entries.map(e=>'<div class="meal-detail"><span data-photo="'+esc(e.id)+'"></span><div><p>'+esc(e.text)+'</p><small>'+(e.legacy?'이전 기록 · ':'' )+(Number.isFinite(e.calories)&&e.nutritionComplete!==false?num(e.calories)+' kcal':'칼로리 미입력')+'</small></div>'+(state.role!=='trainer'?'<button class="mini" data-reuse-id="'+esc(e.id)+'">다시 쓰기</button>'+(!e.legacy?'<button class="mini danger" data-delete="'+esc(e.id)+'" aria-label="식사 기록 삭제">×</button>':''):'')+'</div>').join('')+comments.map(([id,v])=>'<div class="comment">'+esc(v.authorName)+' · '+esc(v.text)+'</div>').join('')+(state.role==='trainer'&&entries.some(e=>!e.legacy)?'<form class="comment-form" data-comment="'+esc(entries.find(e=>!e.legacy).id)+'"><input aria-label="'+label+' 코멘트" placeholder="코멘트 남기기" maxlength="600" required><button class="pill" type="submit">보내기</button></form>':'')+'</div></details>':'')+(comments.length?'<div class="comment">'+esc(comments.at(-1)[1].authorName)+' · '+esc(comments.at(-1)[1].text)+'</div>':'')+'</article>';
+function commentDraftKey(id,kind){return 'tempo-draft:'+(state.user?.uid||'guest')+':'+kind+':'+id}
+function commentDraft(id){
+  try{const text=localStorage.getItem(commentDraftKey(id,'comment'))||'',sticker=localStorage.getItem(commentDraftKey(id,'sticker'))||'';return {text,sticker:Object.hasOwn(STICKERS,sticker)?sticker:''}}catch{return {text:'',sticker:''}}
 }
-function paintPhotos(){document.querySelectorAll('[data-photo]').forEach(el=>{const src=photoMap[el.dataset.photo];el.innerHTML=src?'<button data-view-photo="'+esc(el.dataset.photo)+'" aria-label="식사 사진 크게 보기"><img class="meal-photo" src="'+src+'" alt="식사 사진" loading="lazy"></button>':el.dataset.symbol||''})}
+function storeComment(id,kind,value){
+  try{if(value)localStorage.setItem(commentDraftKey(id,kind),value);else localStorage.removeItem(commentDraftKey(id,kind))}catch{window.Tempo.notify('임시 저장 공간이 부족해요. 화면을 닫기 전에 전송해 주세요.')}
+}
+function commentView(v){
+  const sticker=Object.hasOwn(STICKERS,v.sticker)?v.sticker:'';
+  return '<div class="comment"><span class="comment-author">'+esc(v.authorName)+'</span>'+(sticker?'<div class="sticker-received">'+stickerSvg(sticker)+'<span>'+esc(STICKERS[sticker])+'</span></div>':'')+(v.text==='TEMPO · '+STICKERS[sticker]?'':'<p>'+esc(v.text)+'</p>')+'</div>';
+}
+function commentForm(id,label){
+  const draft=commentDraft(id);
+  return '<form class="comment-form" data-comment="'+esc(id)+'" data-member="'+esc(member)+'" data-date="'+esc(date)+'"><div class="comment-input-row"><input aria-label="'+label+' 코멘트" placeholder="코멘트 남기기" maxlength="600" value="'+esc(draft.text)+'"><button class="pill" type="submit">보내기</button></div><details class="sticker-picker"><summary>TEMPO 이모티콘 <span data-sticker-status>'+(STICKERS[draft.sticker]||'선택')+'</span></summary><div class="sticker-grid">'+Object.entries(STICKERS).map(([key,name])=>'<button type="button" data-sticker="'+key+'" aria-label="'+name+'" aria-pressed="'+(draft.sticker===key)+'">'+stickerSvg(key)+'<span>'+name+'</span></button>').join('')+'</div></details></form>';
+}
+function mealCard(key,label,entries){
+  const title=entries.length?entries.map(v=>v.text).join(' · '):'무엇을 드셨나요?',known=entries.filter(v=>Number.isFinite(v.calories)&&v.nutritionComplete!==false),kcal=known.reduce((s,v)=>s+v.calories,0),comments=Object.entries(feed()).filter(([,v])=>v.kind==='comment'&&entries.some(m=>m.id===v.mealId));
+  return '<article class="meal-card"><div class="meal-main"><div class="meal-symbol"'+(entries[0]?' data-photo="'+esc(entries[0].id)+'" data-meal-icon="'+key+'"':' aria-hidden="true"')+'>'+mealIcon(key)+'</div><div class="meal-description"><h3>'+label+' <small>'+(entries.length?'기록 완료':'미기록')+'</small></h3><p>'+esc(title)+'</p></div><div class="meal-right">'+(entries.length?'<b>'+(known.length?num(kcal)+(known.length<entries.length?'+':''):'—')+'<small> kcal</small></b>':'')+(state.role!=='trainer'?'<button class="add" data-meal="'+key+'" aria-label="'+label+' 기록 추가">+</button>':'')+'</div></div>'+(entries.length?'<details class="meal-expand" data-meal="'+key+'"><summary>기록 보기'+(state.role==='trainer'?' · 코멘트':'')+'</summary><div class="meal-details">'+entries.map(e=>'<div class="meal-detail"><span data-photo="'+esc(e.id)+'"></span><div><p>'+esc(e.text)+'</p><small>'+(e.legacy?'이전 기록 · ':'' )+(Number.isFinite(e.calories)&&e.nutritionComplete!==false?num(e.calories)+' kcal':'칼로리 미입력')+'</small></div>'+(state.role!=='trainer'?'<button class="mini" data-reuse-id="'+esc(e.id)+'">다시 쓰기</button>'+(!e.legacy?'<button class="mini danger" data-delete="'+esc(e.id)+'" aria-label="식사 기록 삭제">×</button>':''):'')+'</div>').join('')+comments.map(([,v])=>commentView(v)).join('')+(state.role==='trainer'&&entries.some(e=>!e.legacy)?commentForm(entries.find(e=>!e.legacy).id,label):'')+'</div></details>':'')+(comments.length?commentView(comments.at(-1)[1]):'')+'</article>';
+}
+function paintPhotos(){document.querySelectorAll('[data-photo]').forEach(el=>{const src=photoMap[el.dataset.photo];el.innerHTML=src?'<button data-view-photo="'+esc(el.dataset.photo)+'" aria-label="식사 사진 크게 보기"><img class="meal-photo" src="'+src+'" alt="식사 사진" loading="lazy"></button>':mealIcon(el.dataset.mealIcon)})}
 function requestPhotos(){
   const ids=mealEntries(feed(),logs(),date).filter(e=>!e.legacy).map(v=>v.id).sort(),key=[who(),date,ids.join(',')].join('|');
   if(key===photoKey){paintPhotos();return}photoKey=key;photoMap={};const request=++photoRequest;
@@ -115,8 +134,19 @@ export function initUI(){
   $('previousDay').onclick=()=>chooseDate(shiftDay(date,-1));$('nextDay').onclick=()=>chooseDate(shiftDay(date,1));$('todayButton').onclick=()=>chooseDate(dayKey());$('recordDate').onchange=e=>chooseDate(e.target.value);
   $('memberSelect').onchange=e=>{member=e.target.value;trainerData=null;photoKey='';actions.schedule?.(member,date);render();pulse()};
   $('saveWeight').onclick=safe(()=>window.Tempo.saveWeight(date,$('fastingWeight').value===''?NaN:Number($('fastingWeight').value)));$('addSnack').onclick=()=>openMeal('snack');
-  $('mealList').onclick=safe(async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.meal)openMeal(d.meal);if(d.reuseId){const item=mealEntries(feed(),logs(),date).find(v=>v.id===d.reuseId);if(item)openMeal(item.meal,item)}if(d.delete){await actions.deleteMeal?.(d.delete);photoKey='';render()}if(d.viewPhoto){$('largePhoto').src=photoMap[d.viewPhoto];open('photoDialog')}});
-  $('mealList').onsubmit=safe(async e=>{e.preventDefault();const form=e.target,id=form.dataset.comment;if(!id)return;const input=form.querySelector('input');if(await actions.comment?.({member,mealId:id,date,text:input.value}))input.value=''});
+  $('mealList').onclick=safe(async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.sticker){const form=b.closest('form'),current=form.querySelector('[data-sticker][aria-pressed="true"]')?.dataset.sticker,value=current===d.sticker?'':d.sticker;storeComment(form.dataset.comment,'sticker',value);form.querySelectorAll('[data-sticker]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.sticker===value)));form.querySelector('[data-sticker-status]').textContent=STICKERS[value]||'선택';}if(d.meal)openMeal(d.meal);if(d.reuseId){const item=mealEntries(feed(),logs(),date).find(v=>v.id===d.reuseId);if(item)openMeal(item.meal,item)}if(d.delete){await actions.deleteMeal?.(d.delete);photoKey='';render()}if(d.viewPhoto){$('largePhoto').src=photoMap[d.viewPhoto];open('photoDialog')}});
+  $('mealList').oninput=e=>{const form=e.target.closest('.comment-form');if(form&&e.target.matches('input'))storeComment(form.dataset.comment,'comment',e.target.value)};
+  $('mealList').onsubmit=safe(async e=>{
+    e.preventDefault();const form=e.target,id=form.dataset.comment;if(!id||form.dataset.sending)return;
+    const input=form.querySelector('input'),text=input.value.trim(),sticker=form.querySelector('[data-sticker][aria-pressed="true"]')?.dataset.sticker;
+    if(!text&&!sticker){input.focus();return}
+    form.dataset.sending='true';form.querySelector('[type="submit"]').disabled=true;
+    try{if(await actions.comment?.({member:form.dataset.member,mealId:id,date:form.dataset.date,text:text||'TEMPO · '+STICKERS[sticker],...(sticker?{sticker}:{})})){
+      storeComment(id,'comment','');storeComment(id,'sticker','');input.value='';
+      document.querySelectorAll('.comment-form').forEach(f=>{if(f.dataset.comment===id){f.querySelector('input').value='';f.querySelectorAll('[data-sticker]').forEach(b=>b.setAttribute('aria-pressed','false'));f.querySelector('[data-sticker-status]').textContent='선택'}});
+      render();
+    }}finally{delete form.dataset.sending;form.querySelector('[type="submit"]').disabled=false}
+  });
   $('estimate').onclick=e=>{if(e.target.closest('#estimateHelp'))open('calculationDialog')};
   $('reuseList').onclick=e=>{const b=e.target.closest('[data-recent]');if(!b)return;const item=recentMeals(ownFeed(),window.Tempo.snapshot().logs)[Number(b.dataset.recent)];$('foodText').value=item.text;$('foodCalories').value=Number.isFinite(item.calories)?item.calories:'';$('reuseDetails').open=false;};
   $('foodText').addEventListener('input',()=>storeDraft());$('foodCalories').addEventListener('input',()=>storeDraft());

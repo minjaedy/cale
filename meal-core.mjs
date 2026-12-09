@@ -1,4 +1,4 @@
-export const MEALS = [['breakfast','아침','☀'],['lunch','점심','◒'],['dinner','저녁','☾']];
+export const MEALS = [['breakfast','아침'],['lunch','점심'],['dinner','저녁']];
 export const DEFAULT_TIMES = {breakfast:'08:00',lunch:'13:00',dinner:'19:00'};
 export const dayKey = (date=new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 export function shiftDay(date,amount){return new Date(Date.parse(date+'T12:00:00Z')+amount*86400000).toISOString().slice(0,10)}

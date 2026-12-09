@@ -1,5 +1,27 @@
 @import url('./styles.css?v=3');
 @import url('./coaching.css?v=3');
+
+/* The meal dashboard scrolls as a document, unlike the old .app-scroll layout. */
+html.tempo-meals{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;overscroll-behavior-y:auto}
+html.tempo-meals body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;overscroll-behavior-y:auto}
+html.tempo-meals:has(.entry:not([hidden])),html.tempo-meals:has(dialog[open]){overflow-y:hidden}
+.tempo-meals .entry{overflow-y:auto}
+.meal-art{display:block;width:34px;height:34px;flex-shrink:0}
+.meal-card .comment-form{display:grid;gap:10px;min-width:0}
+.meal-card .comment-input-row{display:flex;align-items:center;gap:8px}
+.meal-card .comment-form input{font-size:16px;min-width:0}
+.meal-card .sticker-picker{min-width:0;border-top:1px solid var(--line);padding-top:10px}
+.meal-card .sticker-picker>summary{font-size:12px;gap:8px}
+.meal-card .sticker-picker>summary span{margin-left:auto;color:var(--muted);font-size:11px}
+.meal-card .sticker-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.meal-card .sticker-grid button{min-width:0;padding:8px 2px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.meal-card .sticker-grid button[aria-pressed=true]{border-color:var(--accent);background:#ff75471a}
+.meal-card .sticker-grid .tempo-sticker{width:42px;height:46px;max-width:100%}
+.meal-card .sticker-grid button span{display:block;font-size:10px}
+.meal-card .sticker-received{display:flex;align-items:center;gap:8px}
+.meal-card .sticker-received .tempo-sticker{width:48px;height:53px}
+.meal-card .comment-author{color:var(--muted);font-size:10px}
+.meal-card:has(.meal-expand[open])>.comment{display:none}
 :root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--ink:#24252a;--muted:#85868f;--line:#e7e7eb;--green:#626b87;--soft:#f0f0f4;--accent:#e2e4ee;--shadow:0 14px 50px #24252a05;--danger:#b24d4d;font:14px 'DM Sans','Noto Sans KR',sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:transparent}input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-width:0;font-size:16px}textarea{resize:vertical;min-height:90px}input:focus,textarea:focus,select:focus{outline:2px solid var(--green);outline-offset:2px}button:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}button:disabled{opacity:.5;cursor:wait}[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-1.3px}h2{font-size:18px;letter-spacing:-.5px}h3{font-size:15px}small,.muted{color:var(--muted);font-size:12px;line-height:1.6}a{color:var(--green)}
 .shell{max-width:860px;margin:auto;padding:28px 24px calc(26px + env(safe-area-inset-bottom))}.topbar,.row,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:9px;font-size:19px;letter-spacing:2px;font-weight:800}.brand img{width:32px;height:32px;border-radius:10px}.icon-button{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--card);font-size:18px;flex-shrink:0}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--green);font-weight:700;margin-bottom:6px}.intro{margin:28px 0 20px}.intro p{margin-top:6px;color:var(--muted);font-size:13px}.date-control{display:flex;align-items:center;gap:4px}.date-control input{border:0;background:transparent;padding:6px;width:145px;font-size:13px;font-weight:600}.date-control button{min-width:32px;min-height:36px;border-radius:9px}.date-control button:hover{background:var(--soft)}.date-control .today{font-size:11px;min-width:40px;color:var(--green)}
