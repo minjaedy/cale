@@ -151,6 +151,7 @@ export async function start(context){
     generation++;sessionReady=false;const mine=generation;clearListeners();user=next;void appBadge.account(next?.uid||null);profile={};pending=[];lastRoutine='';inviteCode='';ui.update({user,profile,links:{},feeds:{},seen:{},pending:[]});window.Tempo.setProfile({});
     loading=(async()=>{
       if(!user){role='member';publish();ui.showEntry();return;}
+      if(!entryIntent&&!ui.hasEntryChoice())ui.showSessionLoading();
       await window.TempoCloud.accountReady(user.uid);if(mine!==generation)return;
       profile=(await get(ref(db,'tempo/coaching/profiles/'+user.uid))).val()||{};if(mine!==generation)return;
       if(window.TempoCloud.legacyOwner&&!profile.registered&&profile.role!=='trainer'){const r=await runTransaction(ref(db,'tempo/coaching/profiles/'+user.uid),p=>p?.registered?undefined:{...legacyProfile(),...p,registered:true},{applyLocally:false});profile=r.snapshot.val()||profile;}
@@ -159,8 +160,8 @@ export async function start(context){
       try{const setting=await api('/routine/settings');if(mine!==generation)return;routineWanted=setting.enabled;mealTimes=setting.times;ui.remindersState(routineWanted,mealTimes);}catch{}
       // A subscription belongs to exactly one signed-in account on this browser.
       const previous=localGet('tempo-push-owner',null);if(previous&&previous!==user.uid){const reg=await navigator.serviceWorker?.getRegistration('./');await(await reg?.pushManager.getSubscription())?.unsubscribe();localSet('tempo-push-owner',null);}
-      if(mine!==generation)return;void api('/account/ready').catch(()=>{});sessionReady=true;connectListeners();void refreshCommunity();publish();if(!entryIntent&&!ui.hasEntryChoice()){if(profile.registered&&role==='member')ui.enter();else if(profile.role&&!profile.registered)ui.registration(role);}void refreshPush();void flush();void syncReminders();
-    })().catch(e=>ui.status(errorText(e)));
+      if(mine!==generation)return;void api('/account/ready').catch(()=>{});sessionReady=true;connectListeners();void refreshCommunity();publish();if(!entryIntent&&!ui.hasEntryChoice()){if(profile.registered)ui.enter();else if(profile.role)ui.registration(role);else ui.showEntry();}if(role==='trainer')void listKeys();void refreshPush();void flush();void syncReminders();
+    })().catch(e=>{if(mine!==generation)return;if(entryIntent||ui.hasEntryChoice())ui.status(errorText(e));else ui.sessionError(errorText(e));});
   });
   async function presence(){visibleBadge();if(!user)return;const active=connected&&ui.isEntered()&&document.visibilityState==='visible'&&window.Tempo.currentPage==='coaching'&&ui.viewingMeals();try{await api('/presence',{active,member:role==='member'?user.uid:ui.viewingMember()})}catch{}}
   setInterval(()=>{if(document.visibilityState==='visible')void refreshCommunity()},60000);void refreshCommunity();

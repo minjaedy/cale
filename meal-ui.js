@@ -4,7 +4,7 @@ import {STICKERS,stickerSvg} from './stickers.js?v=3';
 import {MEALS,DEFAULT_TIMES,dayKey,shiftDay,mealEntries,dayNutrition,latestWeight,weightProgress,energyEstimate,weeklyEstimate,recentMeals} from './meal-core.mjs?v=3';
 import {parseFood} from './nutrition-core.mjs?v=3';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let entryReady=false,entryPending=false,entryMethod='google';
+let entryReady=false,entryPending=false,entryMethod='google',sessionTimer;
 let state={user:null,role:'member',profile:{},feeds:{},links:{},pending:[],seen:{}},actions={},entered=false,choice=null,date=dayKey(),member='',allFeed={},photoMap={},photoRequest=0,photoKey='',trainerData=null,reminderTimes={...DEFAULT_TIMES},draftPhoto=null,mealType='breakfast',catalog=null,community=[];
 const ownFeed=()=>({...state.feeds[state.user?.uid],...allFeed});
 const feed=()=>state.role==='trainer'?state.feeds[member]||{}:ownFeed();
@@ -44,14 +44,25 @@ export function upsertCommunityFood(){}
 export function removeCommunityFood(){}
 export function setNutritionFeed(value){allFeed=value||{};render()}
 export function update(value){const changed=value.user?.uid!==state.user?.uid;if(state.pending?.length!==(value.pending||state.pending)?.length)photoKey='';state={...state,...value};if(changed){allFeed={};photoMap={};photoKey='';trainerData=null;member='';}if(state.role==='trainer'&&!state.links[member]){member=Object.keys(state.links)[0]||'';trainerData=null;actions.schedule?.(member,date);}render();}
-export function enter(){entered=true;choice=null;entryPending=false;renderEntryChoice();$('entry').hidden=true;$('dashboard').hidden=false;window.dispatchEvent(new Event('tempo-entry'));render()}
-export function showEntry(){entered=false;if(!entryPending||!choice){choice=null;entryPending=false;$('entryStatus').textContent=''}renderEntryChoice();$('entry').hidden=false;$('dashboard').hidden=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
+function finishSessionLoading(){clearTimeout(sessionTimer);$('sessionLoading').hidden=true}
+export function showSessionLoading(){
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  entered=false;$('entry').hidden=true;$('dashboard').hidden=true;$('sessionLoading').hidden=false;
+  delete $('sessionLoading').dataset.error;$('sessionStatus').textContent='불러오는 중…';$('sessionRetry').hidden=true;
+  clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{if(!$('sessionLoading').hidden){$('sessionStatus').textContent='연결이 늦어지고 있어요. 인터넷 연결을 확인해 주세요.';$('sessionRetry').hidden=false}},12000);
+}
+export function sessionError(message){
+  clearTimeout(sessionTimer);entered=false;$('entry').hidden=true;$('dashboard').hidden=true;$('sessionLoading').hidden=false;
+  $('sessionLoading').dataset.error='true';$('sessionStatus').textContent=message||'연결을 확인한 뒤 다시 시도해 주세요.';$('sessionRetry').hidden=false;
+}
+export function enter(){finishSessionLoading();entered=true;choice=null;entryPending=false;renderEntryChoice();$('entry').hidden=true;$('dashboard').hidden=false;window.dispatchEvent(new Event('tempo-entry'));render()}
+export function showEntry(){finishSessionLoading();entered=false;if(!entryPending||!choice){choice=null;entryPending=false;$('entryStatus').textContent=''}renderEntryChoice();$('entry').hidden=false;$('dashboard').hidden=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
 export const isEntered=()=>entered;
 export const hasEntryChoice=()=>!!choice;
 export const viewingMeals=()=>entered;
 export const viewingMember=()=>member||'*';
 export const hasDraft=()=>!!document.querySelector('dialog[open]')||[...document.querySelectorAll('.comment-form input')].some(el=>el.value.trim())||!!document.querySelector('.comment-form [data-sticker][aria-pressed="true"]');
-export function registration(role){state.role=role;$('entryStatus').textContent='기본 정보를 입력하면 시작할 수 있어요.';openProfile(true)}
+export function registration(role){finishSessionLoading();if(!entered)$('entry').hidden=false;state.role=role;$('entryStatus').textContent='기본 정보를 입력하면 시작할 수 있어요.';openProfile(true)}
 export function status(message){$('entryStatus').textContent=message;$('settingsStatus').textContent=message;}
 export function entryBusy(value){entryPending=!!value;renderEntryChoice()}
 export function setLoadError(message){$('syncStatus').textContent=message}
@@ -148,6 +159,7 @@ function openProfile(first=false){
   $('bodyFields').hidden=state.role==='trainer';open('profileDialog');
 }
 export function initUI(){
+  showSessionLoading();$('sessionRetry').onclick=()=>location.reload();
   renderEntryChoice();
   $('settingsButton').onclick=()=>entered?open('settings'):window.Tempo.notify('먼저 로그인해 주세요.');
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));

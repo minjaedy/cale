@@ -69,4 +69,4 @@ window.TempoCloud={
 };
 publish();
 
-import('./coaching.js?v=3').then(m=>m.start({auth,db})).catch(()=>ui.notify('코칭 기능을 연결하지 못했어요. 새로고침해 주세요.'));
+import('./coaching.js?v=3').then(m=>m.start({auth,db})).catch(()=>window.TempoBootError?.());
