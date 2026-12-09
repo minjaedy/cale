@@ -4,6 +4,7 @@ import {STICKERS,stickerSvg} from './stickers.js?v=3';
 import {MEALS,DEFAULT_TIMES,dayKey,shiftDay,mealEntries,dayNutrition,latestWeight,weightProgress,energyEstimate,weeklyEstimate,recentMeals} from './meal-core.mjs?v=3';
 import {parseFood} from './nutrition-core.mjs?v=3';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let entryReady=false,entryPending=false,entryMethod='google';
 let state={user:null,role:'member',profile:{},feeds:{},links:{},pending:[],seen:{}},actions={},entered=false,choice=null,date=dayKey(),member='',allFeed={},photoMap={},photoRequest=0,photoKey='',trainerData=null,reminderTimes={...DEFAULT_TIMES},draftPhoto=null,mealType='breakfast',catalog=null,community=[];
 const ownFeed=()=>({...state.feeds[state.user?.uid],...allFeed});
 const feed=()=>state.role==='trainer'?state.feeds[member]||{}:ownFeed();
@@ -15,23 +16,44 @@ function open(id){$(id).showModal()}
 function close(id){$(id).close()}
 function safe(fn){return async(...args)=>{try{return await fn(...args)}catch(e){window.Tempo.notify(e.message||'다시 시도해 주세요.');return false}}}
 function pulse(){window.dispatchEvent(new Event('tempo-coach-view'))}
-export function setActions(value){actions=value;document.querySelectorAll('[data-login],#passkeyLogin').forEach(b=>b.disabled=false)}
+export function setActions(value){actions=value;entryReady=true;renderEntryChoice()}
+function renderEntryChoice(){
+  document.querySelectorAll('[data-login]').forEach(button=>{
+    const selected=choice===button.dataset.login;
+    button.setAttribute('aria-pressed',String(selected));
+    button.setAttribute('aria-busy',String(selected&&entryPending));
+    button.disabled=!entryReady||entryPending;
+    button.querySelector('[data-entry-label]').textContent=selected?(entryPending?'로그인 중':'선택됨'):'';
+  });
+  const passkey=$('passkeyLogin');
+  passkey.disabled=!entryReady||entryPending;
+  passkey.textContent=entryPending&&entryMethod==='passkey'?'패스키 인증 중…':'관리자 패스키로 열기';
+}
+async function chooseEntry(role,method='google'){
+  if(!entryReady||entryPending||typeof actions[method]!=='function')return;
+  choice=role;entryMethod=method;entryBusy(true);
+  const progressMessage=method==='passkey'?'관리자 패스키를 확인하고 있어요.':(role==='trainer'?'관리자':'사용자')+' 로그인 중이에요.';
+  $('entryStatus').textContent=progressMessage;
+  // Invoke immediately within the tap, so the browser can open Google sign-in.
+  try{await actions[method](role)}catch{status('로그인을 시작하지 못했어요. 다시 눌러 주세요.')}
+  finally{entryBusy(false);if(!entered&&$('entryStatus').textContent===progressMessage)$('entryStatus').textContent='다시 눌러 로그인을 진행해 주세요.'}
+}
 export function setNutritionActions(){}
 export function setCommunityFoods(rows){community=(rows||[]).map(v=>v.food||v);}
 export function upsertCommunityFood(){}
 export function removeCommunityFood(){}
 export function setNutritionFeed(value){allFeed=value||{};render()}
 export function update(value){const changed=value.user?.uid!==state.user?.uid;if(state.pending?.length!==(value.pending||state.pending)?.length)photoKey='';state={...state,...value};if(changed){allFeed={};photoMap={};photoKey='';trainerData=null;member='';}if(state.role==='trainer'&&!state.links[member]){member=Object.keys(state.links)[0]||'';trainerData=null;actions.schedule?.(member,date);}render();}
-export function enter(){entered=true;choice=null;$('entry').hidden=true;$('dashboard').hidden=false;window.dispatchEvent(new Event('tempo-entry'));render()}
-export function showEntry(){entered=false;choice=null;$('entry').hidden=false;$('dashboard').hidden=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
+export function enter(){entered=true;choice=null;entryPending=false;renderEntryChoice();$('entry').hidden=true;$('dashboard').hidden=false;window.dispatchEvent(new Event('tempo-entry'));render()}
+export function showEntry(){entered=false;if(!entryPending||!choice){choice=null;entryPending=false;$('entryStatus').textContent=''}renderEntryChoice();$('entry').hidden=false;$('dashboard').hidden=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}
 export const isEntered=()=>entered;
 export const hasEntryChoice=()=>!!choice;
 export const viewingMeals=()=>entered;
 export const viewingMember=()=>member||'*';
 export const hasDraft=()=>!!document.querySelector('dialog[open]')||[...document.querySelectorAll('.comment-form input')].some(el=>el.value.trim())||!!document.querySelector('.comment-form [data-sticker][aria-pressed="true"]');
-export function registration(role){state.role=role;openProfile(true)}
+export function registration(role){state.role=role;$('entryStatus').textContent='기본 정보를 입력하면 시작할 수 있어요.';openProfile(true)}
 export function status(message){$('entryStatus').textContent=message;$('settingsStatus').textContent=message;}
-export function entryBusy(value){document.querySelectorAll('[data-action-busy]').forEach(b=>b.disabled=value)}
+export function entryBusy(value){entryPending=!!value;renderEntryChoice()}
 export function setLoadError(message){$('syncStatus').textContent=message}
 export function schedule(value){trainerData=value;render()}
 export function pushState(message,enabled){$('pushState').textContent=message;$('enablePush').hidden=enabled;$('disablePush').hidden=!enabled;$('testPush').hidden=!enabled;}
@@ -126,11 +148,11 @@ function openProfile(first=false){
   $('bodyFields').hidden=state.role==='trainer';open('profileDialog');
 }
 export function initUI(){
-  document.querySelectorAll('[data-login],#passkeyLogin').forEach(b=>b.disabled=true);
+  renderEntryChoice();
   $('settingsButton').onclick=()=>entered?open('settings'):window.Tempo.notify('먼저 로그인해 주세요.');
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));
-  document.querySelectorAll('[data-login]').forEach(b=>b.onclick=()=>{choice=b.dataset.login;void actions.google?.(choice)});
-  $('passkeyLogin').onclick=()=>actions.passkey?.();$('editProfile').onclick=()=>openProfile();
+  document.querySelectorAll('[data-login]').forEach(b=>b.onclick=()=>void chooseEntry(b.dataset.login));
+  $('passkeyLogin').onclick=()=>void chooseEntry('trainer','passkey');$('editProfile').onclick=()=>openProfile();
   $('previousDay').onclick=()=>chooseDate(shiftDay(date,-1));$('nextDay').onclick=()=>chooseDate(shiftDay(date,1));$('todayButton').onclick=()=>chooseDate(dayKey());$('recordDate').onchange=e=>chooseDate(e.target.value);
   $('memberSelect').onchange=e=>{member=e.target.value;trainerData=null;photoKey='';actions.schedule?.(member,date);render();pulse()};
   $('saveWeight').onclick=safe(()=>window.Tempo.saveWeight(date,$('fastingWeight').value===''?NaN:Number($('fastingWeight').value)));$('addSnack').onclick=()=>openMeal('snack');

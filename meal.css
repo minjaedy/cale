@@ -11,6 +11,19 @@ html.tempo-meals body{height:auto;min-height:100vh;min-height:100dvh;overflow:vi
 html.tempo-meals:has(.entry:not([hidden])),html.tempo-meals:has(dialog[open]){overflow-y:hidden}
 .tempo-meals .entry{overflow-y:auto}
 .meal-art{display:block;width:34px;height:34px;flex-shrink:0}
+/* Keep the selected entry card clear while the sign-in window is opening. */
+#entry .entry-choice{transition:background .18s,border-color .18s,box-shadow .18s,transform .12s}
+#entry .entry-choice:active:not(:disabled){transform:scale(.98)}
+#entry .entry-choice[aria-pressed=true]{border-color:var(--accent);background:#ff754712;box-shadow:inset 3px 0 0 var(--accent)}
+#entry .entry-choice[aria-pressed=true]:disabled{opacity:1;cursor:wait}
+#entry .entry-feedback{margin-left:auto;display:flex;align-items:center;gap:7px;flex-shrink:0;color:var(--accent)}
+#entry [data-entry-label]{font-size:11px;font-weight:650;white-space:nowrap}
+#entry .entry-mark{width:18px;height:18px;display:grid;place-items:center}
+#entry .entry-mark::before{content:'↗';font-size:20px;line-height:1}
+#entry .entry-choice[aria-pressed=true] .entry-mark::before{content:'';width:7px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
+#entry .entry-choice[aria-busy=true] .entry-mark::before{width:15px;height:15px;border:2px solid #ff754740;border-top-color:currentColor;border-radius:50%;transform:none;animation:entry-loading .7s linear infinite}
+@keyframes entry-loading{to{transform:rotate(360deg)}}
+
 .meal-card .comment-form{display:grid;gap:10px;min-width:0}
 .meal-card .comment-input-row{display:flex;align-items:center;gap:8px}
 .meal-card .comment-form input{font-size:16px;min-width:0}
@@ -54,3 +67,5 @@ body{color:var(--text);letter-spacing:-.15px;word-break:keep-all}.shell{max-widt
 .goal-track{height:4px;margin:15px 0 7px;background:#ffffff14;border-radius:4px;overflow:hidden}.goal-track span{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .35s ease}.goal-label{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}.goal-label b{color:var(--primary);font-size:12px;font-weight:600}
 @media(max-width:760px){.shell{padding:calc(22px + var(--safe-top)) calc(18px + var(--safe-right)) calc(22px + var(--safe-bottom)) calc(18px + var(--safe-left))}.topbar{padding-bottom:18px;margin-bottom:18px}.brand .brand-mark{width:40px;height:40px}.brand h1{font-size:27px}.intro{margin:18px 0}.intro h1{font-size:24px}.overview{gap:9px;grid-template-columns:.9fr 1.5fr}.panel{padding:15px}.summary-numbers strong{font-size:20px}.summary-numbers small{font-size:9px}.weight-value input{font-size:30px}.meal-card{padding:12px 14px}.goal-label{font-size:10px}.goal-label b{font-size:11px}}
 @media(max-width:350px){.shell{padding-left:calc(12px + var(--safe-left));padding-right:calc(12px + var(--safe-right))}.panel{padding:12px}.summary-numbers strong{font-size:17px}.intro h1{font-size:21px}.topbar small{font-size:10px}}
+
+@media(max-width:380px){#entry .entry-choice{gap:10px;padding:18px 14px}#entry .entry-feedback{flex-direction:column;gap:4px}#entry [data-entry-label]{font-size:10px}}
